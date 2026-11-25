@@ -10,12 +10,8 @@ if PROJECT_ROOT not in sys.path:
 
 from evaluation.metrics import compute_ocr_metrics
 from preprocessing.image_preprocessor import preprocess_pipeline
-from ocr_engines.tesseract_ocr import TesseractEngine
-from ocr_engines.easyocr_engine import EasyOCREngine
-from ocr_engines.paddleocr_engine import PaddleOCREngine
-from ocr_engines.doctr_engine import DocTREngine
-from ocr_engines.surya_engine import SuryaEngine
-
+from ocr_engines.openocr_engine import OpenOCREngine
+from ocr_engines.rapidocr_engine import RapidOCREngine
 
 DISTORTION_CONDITIONS = [
     ("original", "standard"),
@@ -26,15 +22,14 @@ DISTORTION_CONDITIONS = [
 ]
 
 
-def run_full_benchmark():
+def run_incremental_2026_benchmark():
     metadata_path = os.path.join(PROJECT_ROOT, "dataset", "metadata.csv")
     if not os.path.exists(metadata_path):
         raise FileNotFoundError(f"Missing dataset metadata at {metadata_path}")
 
     df_meta = pd.read_csv(metadata_path)
-    print(f"Loaded {len(df_meta)} base samples from metadata.csv across {len(DISTORTION_CONDITIONS)} conditions ({len(df_meta) * len(DISTORTION_CONDITIONS)} total images).")
+    print(f"Loaded {len(df_meta)} base samples across {len(DISTORTION_CONDITIONS)} conditions ({len(df_meta) * len(DISTORTION_CONDITIONS)} total images).")
 
-    # Build all 100 image entries (20 base samples x 5 distortion conditions)
     samples = []
     for condition, prep_mode in DISTORTION_CONDITIONS:
         for _, row in df_meta.iterrows():
@@ -65,25 +60,30 @@ def run_full_benchmark():
                 "gt_text": gt_text,
             })
 
+    # Load existing 600 rows for PaddleOCR, docTR, and SuryaOCR
+    raw_csv_path = os.path.join(PROJECT_ROOT, "results", "raw_outputs", "benchmark_results.csv")
+    if os.path.exists(raw_csv_path):
+        df_existing = pd.read_csv(raw_csv_path)
+        kept_engines = ["PaddleOCR", "docTR", "SuryaOCR"]
+        df_kept = df_existing[df_existing["engine"].isin(kept_engines)].copy()
+        all_records = df_kept.to_dict(orient="records")
+        print(f"Preserved {len(all_records)} existing benchmark rows for {kept_engines}.")
+    else:
+        all_records = []
+
+    # Run only the 2 new 2026 engines (200 runs each = 400 new runs)
     engine_factories = [
-        ("Tesseract", TesseractEngine),
-        ("EasyOCR", EasyOCREngine),
-        ("PaddleOCR", PaddleOCREngine),
-        ("docTR", DocTREngine),
-        ("SuryaOCR", SuryaEngine),
+        ("OpenOCR", OpenOCREngine),
+        ("RapidOCR", RapidOCREngine),
     ]
 
-    all_records = []
-    os.makedirs(os.path.join(PROJECT_ROOT, "results", "raw_outputs"), exist_ok=True)
-    raw_csv_path = os.path.join(PROJECT_ROOT, "results", "raw_outputs", "benchmark_results.csv")
-
     for engine_label, factory in engine_factories:
-        print(f"\n==========================================")
-        print(f"Loading Engine: {engine_label}")
-        print(f"==========================================")
+        print("\n==============================================")
+        print(f"Loading 2026 Engine: {engine_label}")
+        print("==============================================")
         engine = factory()
 
-        # Warm-up inference (excluded from benchmark timings)
+        # Warm-up inference
         _ = engine.predict(samples[0]["abs_img"], lang=samples[0]["language"])
 
         for pipeline_type in ["raw", "preprocessed"]:
@@ -125,19 +125,12 @@ def run_full_benchmark():
                     "ram_delta_mb": ram_mb,
                 })
 
-        # Save incremental checkpoint after each engine finishes
+        # Save incremental checkpoint
         pd.DataFrame(all_records).to_csv(raw_csv_path, index=False, encoding="utf-8-sig")
-        print(f"Saved checkpoint ({len(all_records)} rows) -> {raw_csv_path}")
+        print(f"Saved checkpoint ({len(all_records)} total rows) -> {raw_csv_path}")
 
-        # Free GPU/CPU memory before loading next engine
         del engine
         gc.collect()
-        try:
-            import torch
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        except Exception:
-            pass
 
     df_results = pd.DataFrame(all_records)
     summary_path = os.path.join(PROJECT_ROOT, "results", "summary_by_engine.csv")
@@ -155,11 +148,11 @@ def run_full_benchmark():
     )
     summary.to_csv(summary_path, index=False, encoding="utf-8-sig")
 
-    print("\n================ BENCHMARK COMPLETE ================")
+    print("\n================ 2025-2026 BENCHMARK COMPLETE ================")
     print(summary.to_string(index=False))
-    print(f"\nFull results saved to: {raw_csv_path}")
-    print(f"Summary table saved to: {summary_path}")
+    print(f"\nFull 1,000-row results saved to: {raw_csv_path}")
+    print(f"Updated summary table saved to:  {summary_path}")
 
 
 if __name__ == "__main__":
-    run_full_benchmark()
+    run_incremental_2026_benchmark()

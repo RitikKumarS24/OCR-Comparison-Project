@@ -2,27 +2,20 @@ import os
 import time
 import psutil
 import cv2
-import numpy as np
-import pytesseract
+from rapidocr import RapidOCR
 
 
-class TesseractEngine:
-    """Wrapper for Tesseract v5.4 LSTM OCR supporting English and Hindi."""
+class RapidOCREngine:
+    """Wrapper for RapidOCR (v3.10.0, 2026) — Ultra-fast ONNX Runtime DBNet + SVTR pipeline."""
 
     def __init__(self):
-        self.name = "Tesseract"
-        tesseract_exe = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-        if os.path.exists(tesseract_exe):
-            pytesseract.pytesseract.tesseract_cmd = tesseract_exe
-
-        # Set TESSDATA_PREFIX via environment variable (avoids Windows quote parsing bugs)
-        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        self.tessdata_dir = os.path.join(project_root, "tessdata")
-        os.environ["TESSDATA_PREFIX"] = self.tessdata_dir
+        self.name = "RapidOCR"
+        # Initialize RapidOCR v3 ONNX engine once at startup
+        self.engine = RapidOCR()
 
     def predict(self, image_input, lang: str = "English") -> dict:
         """
-        Run Tesseract OCR on either a file path (str) or a BGR NumPy image array.
+        Run RapidOCR on either a file path (str) or a BGR/grayscale NumPy image array.
         """
         process = psutil.Process(os.getpid())
         mem_before = process.memory_info().rss / (1024 * 1024)
@@ -34,16 +27,26 @@ class TesseractEngine:
         else:
             img = image_input
 
-        rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        tess_lang = "hin" if lang.lower() == "hindi" else "eng"
-        custom_config = "--oem 3 --psm 6"
+        if len(img.shape) == 2:
+            img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
 
         start_time = time.perf_counter()
-        raw_text = pytesseract.image_to_string(rgb, lang=tess_lang, config=custom_config)
+        result = self.engine(img)
         latency = time.perf_counter() - start_time
 
+        extracted_lines = []
+        if result is not None:
+            # RapidOCR v3 returns a RapidOCROutput object with .txts attribute
+            if hasattr(result, "txts") and result.txts:
+                extracted_lines.extend(list(result.txts))
+            elif isinstance(result, tuple) and result[0]:
+                # Fallback for v2 tuple format: ([[box, text, score], ...], elapse)
+                for line in result[0]:
+                    if len(line) >= 2:
+                        extracted_lines.append(str(line[1]))
+
         mem_after = process.memory_info().rss / (1024 * 1024)
-        cleaned_text = " ".join(raw_text.split())
+        cleaned_text = " ".join(" ".join(extracted_lines).split())
 
         return {
             "engine": self.name,
@@ -55,11 +58,12 @@ class TesseractEngine:
 
 if __name__ == "__main__":
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    engine = TesseractEngine()
+    print("Initializing RapidOCR (v3.10.0, 2026)...")
+    engine = RapidOCREngine()
 
     eng_sample = os.path.join(project_root, "dataset", "original", "eng_01.png")
     hin_sample = os.path.join(project_root, "dataset", "original", "hin_01.png")
 
-    print("--- Testing Tesseract OCR ---")
+    print("--- Testing RapidOCR ---")
     print("English Result:", engine.predict(eng_sample, lang="English"))
     print("Hindi Result:  ", engine.predict(hin_sample, lang="Hindi"))

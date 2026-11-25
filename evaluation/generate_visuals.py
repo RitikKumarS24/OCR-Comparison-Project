@@ -9,7 +9,7 @@ RAW_CSV = os.path.join(PROJECT_ROOT, "results", "raw_outputs", "benchmark_result
 GRAPHS_DIR = os.path.join(PROJECT_ROOT, "results", "graphs")
 CONDITION_CSV = os.path.join(PROJECT_ROOT, "results", "summary_by_condition.csv")
 
-ENGINE_ORDER = ["Tesseract", "EasyOCR", "PaddleOCR", "docTR", "SuryaOCR"]
+ENGINE_ORDER = ["OpenOCR", "RapidOCR", "PaddleOCR", "docTR", "SuryaOCR"]
 CONDITION_ORDER = ["original", "noisy", "blurry", "rotated", "low_resolution"]
 
 
