@@ -18,7 +18,7 @@
 
 \begin{document}
 
-\title{Empirical Benchmarking of 2025--2026 Open-Source OCR Architectures Across Degraded English and Hindi Documents}
+\title{Empirical Benchmarking of 2025-2026 Open-Source OCR Architectures Across Degraded English and Hindi Documents}
 
 \author{\IEEEauthorblockN{Ritik Kumar}
 \IEEEauthorblockA{\textit{School of Computer Science Engineering \& Technology} \\
@@ -30,43 +30,42 @@ Repository: \url{https://github.com/RitikKumarS24/OCR-Comparison-Project}}
 \maketitle
 
 \begin{abstract}
-Digitizing physical records in multilingual environments requires optical character recognition (OCR) pipelines that tolerate scanner artifacts while handling distinct script geometries. In South Asian administrative and archival workflows, systems must process both Latin (English) and Devanagari (Hindi) text, where continuous upper headlines (\textit{shirorekha}), stacked consonant conjuncts, and sub-baseline vowel signs (\textit{matras}) violate the character-isolation assumptions of conventional detectors. This study benchmarks five 2025--2026 open-source OCR engines---OpenOCR (v0.1.5), RapidOCR (v3.10.0), PaddleOCR (v3.7), docTR (v1.1.0), and SuryaOCR (v0.17.1)---across 100 bilingual document images spanning five controlled visual degradations (original, noisy, blurry, rotated, and low resolution) under both raw RGB input and an adaptive OpenCV restoration pipeline, totaling 1,000 quantitative runs. Evaluated via canonical Unicode NFC normalization alongside Character Error Rate (CER), Word Error Rate (WER), and inference latency, SuryaOCR and PaddleOCR tie at 99.79\% preprocessed English character accuracy (0.0021 CER). On Hindi documents, SuryaOCR reaches 97.71\% accuracy (0.0229 CER), outperforming PaddleOCR by 9.83 percentage points, while default Latin/CJK-focused ONNX pipelines (docTR, RapidOCR, and OpenOCR) exhibit severe out-of-vocabulary failure on Devanagari despite sub-second English throughput.
+Scanning old physical records into editable text is hard when pages have scanner defects like noise, blur, tilt, ya low resolution. In Indian offices, OCR systems have to read both English and Hindi documents. Hindi uses the Devanagari script, where letters are joined at the top by a continuous line (\textit{shirorekha}) and have vowel marks (\textit{matras}) above and below the main characters, jo normal character-by-character OCR detectors ko confuse kar deta hai. Is project mein, I tested five 2025--2026 open-source OCR engines---SuryaOCR (v0.17.1), RapidOCR (v3.10.0), docTR (v1.1.0), PaddleOCR (v3.7), and OpenOCR (v0.1.5)---across 100 English and Hindi document images. We created five types of image problems (original, noisy, blurry, rotated, and low resolution) and ran every image both directly in raw RGB and after cleaning it through our OpenCV pipeline, completing 1,000 test runs in total. Canonical Unicode NFC normalization lagane ke baad, we measured Character Error Rate (CER), Word Error Rate (WER), and speed. On English documents, SuryaOCR and PaddleOCR both tied at 99.79\% preprocessed character accuracy (0.0021 CER). On Hindi documents, SuryaOCR reached 97.71\% accuracy (0.0229 CER), beating PaddleOCR by 9.83\% points, while default Latin/CJK ONNX pipelines (docTR, RapidOCR, and OpenOCR) failed badly on Hindi Devanagari despite giving sub-second speed on English as their default models are only trained on English and Chinese characters.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Optical character recognition, multilingual document analysis, Devanagari script, vision transformers, image restoration, OpenCV preprocessing, character error rate.
+Devanagari script, Character Error Rate, OpenCV preprocessing, optical character recognition, Vision Transformers, Image Restoration, multilingual document analysis.
 \end{IEEEkeywords}
 
 \section{Introduction}
-Converting scanned administrative forms, legal filings, and financial statements into searchable digital text remains a core requirement in enterprise document automation. Although modern neural networks achieve near-human recognition on clean English benchmarks, production deployments frequently degrade when exposed to real-world capture noise and non-Latin writing systems. Flatbed scanners, legacy microfilm readers, and handheld mobile cameras introduce additive sensor speckles, focal blur, rotational page skew, and low-DPI downsampling. Even minor pixel-level distortions can fracture thin character strokes or merge adjacent glyphs, causing sequence decoders to substitute or drop characters.
+Turning scanned office forms, legal papers, and financial records into searchable digital text is still a major need in document automation. Even though modern neural networks read clean English benchmarks with near-human accuracy, real-world deployments often struggle jab images mein capture noise ya non-Latin scripts aati hain. Flatbed scanners, old microfilm readers, and phone cameras easily introduce sensor speckles, camera blur, page tilt, and low-DPI pixelation. Even small pixel defects can break thin character strokes or merge nearby letters together, causing the recognizer to skip or swap characters.
 
-Script diversity compounds these physical distortions. Unlike English, where adjacent letters are separated by clear inter-character whitespace, Hindi uses the Devanagari abugida, binding words together under a continuous horizontal top bar (\textit{shirorekha}) with dependent vowel modifiers (\textit{matras}) and diacritics (\textit{nukta}, \textit{anusvara}) positioned above, below, and beside base consonants. Models trained predominantly on Latin or CJK corpora either fail to localize Devanagari text blocks or map unfamiliar glyph shapes onto visually similar ASCII tokens.
+Different script structures make these image defects even harder to handle. Unlike English, where every letter is separated by clear whitespace, Hindi uses the Devanagari script, jahan words ek continuous horizontal top bar (\textit{shirorekha}) se jude hote hain and vowel signs (\textit{matras}) or diacritics (\textit{nukta}, \textit{anusvara}) sit above, below, and beside the base consonants. OCR models trained mostly on English or Chinese datasets either fail to detect Devanagari text lines or output visually similar ASCII characters instead.
 
-Most published OCR evaluations either test models on clean single-script datasets or omit controlled ablation studies isolating image restoration from neural recognition. Furthermore, rapid architectural shifts between 2024 and 2026---including CTC-based vision backbones like SVTRv2, lightweight ONNX runtime ports, and patch-level vision-language transformers---have altered the speed-accuracy landscape. To establish clear deployment guidelines for 2025--2026 OCR toolkits, this work contributes:
+The majority of published OCR studies use clean, single-language images  to test models,so it's important to check whether OpenCV image cleaning improves accuracy.The balance between speed and accuracy has also been altered by new model updates between 2024 and 2026, such as SVTRv2 backbones, fast ONNX models, and vision-language transformers. This project helps determine which OCR tool is most useful in practical situations.
 \begin{itemize}
-    \item \textbf{Controlled Bilingual Distortion Corpus:} A reproducible 100-image benchmark balanced equally between English and Hindi across five degradation modes (\texttt{original}, \texttt{noisy}, \texttt{blurry}, \texttt{rotated}, and \texttt{low\_resolution}) paired with exact UTF-8 ground truth.
-    \item \textbf{Condition-Adaptive OpenCV Restoration:} A three-branch OpenCV preprocessing pipeline combining contour-based affine deskewing, CLAHE contrast equalization, Otsu binarization, and $2\times$ bicubic upscaling, evaluated across 1,000 paired raw-versus-restored runs.
-    \item \textbf{Canonical Unicode NFC Pareto Analysis:} Strict Unicode NFC normalization prior to edit-distance scoring to prevent false penalties on composite Devanagari code points, alongside speed-versus-accuracy Pareto profiling and error-granularity analysis.
+    \item \textbf{Bilingual Distortion Dataset:} I created a repeatable 100-image dataset that is equally divided between Hindi and English for each of the five image problem modes (\texttt{original}, \texttt{noisy}, \texttt{blurry}, \texttt{rotated}, and \texttt{low\_resolution}). The images are saved as exact UTF-8 ground truth text.
+    \item \textbf{Adaptive OpenCV Cleaning Pipeline:} Using contour-based deskewing, CLAHE contrast enhancement, Otsu thresholding, and $2\times$ bicubic upscaling, we developed a three-branch OpenCV preprocessing pipeline and tested it on 1,000 paired raw-versus-cleaned runs.
+    \item \textbf{Fair Unicode NFC \& Speed-Accuracy Analysis:} I applied Unicode NFC normalization before calculating edit distances so composite Hindi characters do not get unfair error penalties, aur saath hi speed-versus-accuracy trade-offs aur character-to-word error growth ko bhi analyze kiya.
 \end{itemize}
 
 \section{Related Work}
-Modern open-source OCR systems generally follow either modular two-stage detection-recognition pipelines or end-to-end vision-language transformer architectures.
+Aajkal ke open-source OCR systems mostly do main categories mein aate hain: two-stage pipelines jo pehle text dhoondhte hain aur phir padhte hain, ya phir end-to-end vision-language transformer models.
 
 \subsection{Modular CNN-RNN and ONNX Pipelines}
-Two-stage document and scene-text toolkits decouple text localization from sequence transcription. Liao et al.~\cite{liao2020dbnet, liao2022dbnetpp} introduced Differentiable Binarization (DBNet), embedding adaptive thresholding directly inside a Feature Pyramid Network for real-time text-box segmentation. Mindee's docTR~\cite{doctr2021} pairs reparameterized FAST detection backbones~\cite{li2023fast} with Convolutional Recurrent Neural Networks (CRNN)~\cite{shi2017crnn} trained using Connectionist Temporal Classification (CTC) loss~\cite{graves2006ctc}. Similarly, Baidu's PaddleOCR series~\cite{du2020ppocr, li2022ppocrv3} and its lightweight cross-platform ONNX port RapidOCR~\cite{rapidocr2026} combine DBNet detectors with Single Visual Model for Text Recognition (SVTR)~\cite{du2022svtr}, replacing recurrent loops with local and global patch mixing. More recently, Du et al.~\cite{du2025svtrv2} proposed SVTRv2 within the OpenOCR framework~\cite{openocr2026}, introducing multi-size resizing and feature rearrangement so CTC-aligned recognizers match encoder-decoder accuracy at high inference speeds.
+Two-stage OCR toolkits split the job into two steps: pehle image mein text boxes dhoondhna aur phir unhe read karna. Liao et al.~\cite{liao2020dbnet, liao2022dbnetpp} introduced Differentiable Binarization (DBNet), which puts adaptive thresholding directly inside a Feature Pyramid Network so text boxes can be segmented in real time. Mindee's docTR~\cite{doctr2021} combines fast reparameterized FAST text detectors~\cite{li2023fast} with Convolutional Recurrent Neural Networks (CRNN)~\cite{shi2017crnn} trained with Connectionist Temporal Classification (CTC) loss~\cite{graves2006ctc}. Similarly, Baidu's PaddleOCR~\cite{du2020ppocr, li2022ppocrv3} and its lightweight ONNX version RapidOCR~\cite{rapidocr2026} pair DBNet detectors with SVTR~\cite{du2022svtr}, jo recurrent loops ki jagah local aur global patch mixing use karta hai. More recently, Du et al.~\cite{du2025svtrv2} built SVTRv2 inside OpenOCR~\cite{openocr2026}, adding multi-size resizing and feature rearrangement so CTC recognizers run very fast without losing accuracy.
 
 \subsection{Vision-Language Transformers and Indic OCR}
-Inspired by Vision Transformers (ViT)~\cite{dosovitskiy2021vit}, TrOCR~\cite{li2023trocr} demonstrated that pre-trained image and text transformers outperform CRNN baselines without heuristic post-processing. Building on SegFormer-style line segmentation and multi-resolution patch encoders, Paruchuri~\cite{paruchuri2024surya} developed SuryaOCR, a multilingual document recognition and layout toolkit supporting over 90 languages including Devanagari. Prior Indic OCR studies~\cite{pal2004indic, jawahar2003bilingual, dwivedi2020indic} have noted that vertical pooling in standard CRNNs compresses stacked Devanagari \textit{matras} and that Unicode canonical equivalence issues distort naive character error counts~\cite{unicode2023}. Our benchmark directly compares five 2025--2026 implementations across identical degraded bilingual inputs to quantify these architectural trade-offs.
-
+Inspired by Vision Transformers (ViT)~\cite{dosovitskiy2021vit}, TrOCR~\cite{li2023trocr} showed that pre-trained image and text transformers beat older CRNN baselines without needing extra rule-based post-processing. Using SegFormer-style line detection and multi-resolution patch encoders, Paruchuri~\cite{paruchuri2024surya} built SuryaOCR, a multilingual OCR and layout toolkit that supports more than 90 languages, including Hindi Devanagari. Earlier Indic OCR papers~\cite{pal2004indic, jawahar2003bilingual, dwivedi2020indic} pointed out ki standard CRNNs mein vertical pooling karne se upar-neeche wali Devanagari \textit{matras} dab jaati hain, aur Unicode character variations ki wajah se normal character error counts galat aa sakte hain~\cite{unicode2023}. Is benchmark mein humne paanch 2025--2026 OCR tools ko same degraded English aur Hindi images par test kiya hai taaki inke real-world trade-offs clearly measure ho sakein.
 \section{Methodology and Evaluation Framework}
 
 \subsection{Dual-Pipeline Evaluation Architecture}
-Figure~\ref{fig:arch} illustrates our four-stage experimental pipeline. Each of the 100 bilingual test images is passed through every OCR engine twice---once directly in raw RGB form and once after condition-adaptive OpenCV restoration---yielding $100 \times 2 \times 5 = 1{,}000$ paired measurements. All engine wrappers expose a standardized interface logging transcribed UTF-8 text, wall-clock inference latency (measured after model loading and warm-up passes), and resident set size (RSS) RAM delta.
+Figure~\ref{fig:arch} shows our four-stage testing pipeline. Har ek of the 100 bilingual test images ko har OCR engine se do baar pass kiya gaya---once directly in raw RGB format and once after cleaning it with our OpenCV preprocessing pipeline---which gives $100 \times 2 \times 5 = 1{,}000$ paired test runs in total. Every engine wrapper follows the same common interface to log the recognized UTF-8 text, inference time (measured after model loading and warm-up runs), and resident set size (RSS) RAM usage.
 
 \begin{figure}[t]
 \centering
 \fbox{\parbox{0.94\columnwidth}{\footnotesize
-\textbf{Stage 1: Bilingual Corpus Synthesis} (10 EN + 10 HI passages $\times$ 5 conditions $\rightarrow$ 100 images)\\
+\textbf{Stage 1: Bilingual Corpus Synthesis} (14 EN + 6 HI passages $\times$ 5 conditions $\rightarrow$ 100 images)\\
 $\downarrow$\\
 \textbf{Stage 2: Dual Input Routing}\\
 \quad $\bullet$ \textit{Branch A (Raw):} Direct RGB image array\\
@@ -81,14 +80,14 @@ $\downarrow$\\
 \end{figure}
 
 \subsection{Condition-Adaptive OpenCV Restoration}
-Applying a single static filter across heterogeneous scan defects often degrades clean or low-resolution text (for example, aggressive global thresholding destroys anti-aliased edges in low-DPI scans). Our preprocessing module routes images through three specialized OpenCV~\cite{bradski2000opencv} restoration modes:
+Har image problem ke liye ek hi static filter use karne se clean ya low-resolution text aur kharab ho sakta hai (for example, heavy thresholding destroys smooth edges in low-DPI scans). That is why our preprocessing module routes images into three specialized OpenCV~\cite{bradski2000opencv} restoration modes:
 \begin{enumerate}
-    \item \textbf{Standard Restoration (\texttt{original}, \texttt{rotated}, \texttt{blurry}):} Converts RGB frames to grayscale, estimates page skew angle $\theta$ via minimum-area bounding rectangles over foreground text contours, applies an affine rotation matrix $M(\theta)$ with white border replication to restore horizontal baseline alignment, equalizes local contrast via CLAHE~\cite{zuiderveld1994clahe} ($\text{clip}=2.0$, $8\times8$ tiles), and sharpens edges via unsharp masking ($I_{\text{sharp}} = 1.5I - 0.5G_{\sigma}(I)$).
-    \item \textbf{Binary Denoising (\texttt{noisy}):} Suppresses impulse speckles using a $3\times3$ median filter followed by Gaussian smoothing ($\sigma=0.8$), separates foreground ink via global Otsu thresholding~\cite{otsu1979threshold}, and removes residual artifacts via $2\times2$ morphological opening.
-    \item \textbf{Super-Resolution Upscaling (\texttt{low\_resolution}):} Upsamples images by $2\times$ via bicubic interpolation to restore minimum glyph stroke height ($\ge 20\text{ px}$), followed by CLAHE local contrast sharpening.
+    \item \textbf{Standard Restoration (\texttt{original}, \texttt{rotated}, \texttt{blurry}):} First, it converts RGB images to grayscale and finds the page tilt angle $\theta$ using minimum-area bounding rectangles around the text contours. Phir yeh affine rotation matrix $M(\theta)$ apply karke page ko seedha karta hai, improves local contrast with CLAHE~\cite{zuiderveld1994clahe} ($\text{clip}=2.0$, $8\times8$ tiles), and sharpens blurred text edges via unsharp masking ($I_{\text{sharp}} = 1.5I - 0.5G_{\sigma}(I)$).
+    \item \textbf{Binary Denoising (\texttt{noisy}):} It removes random pixel speckles using a $3\times3$ median filter and Gaussian smoothing ($\sigma=0.8$), separates dark text from the background with Otsu thresholding~\cite{otsu1979threshold}, aur bache hue chhote dots ko $2\times2$ morphological opening se clean karta hai.
+    \item \textbf{Super-Resolution Upscaling (\texttt{low\_resolution}):} It enlarges low-DPI images by $2\times$ using bicubic interpolation so character height reaches at least $\ge 20\text{ px}$, and then applies CLAHE to sharpen local contrast.
 \end{enumerate}
 
-Algorithm~\ref{alg:benchmark} formalizes the reproducible 1,000-run evaluation loop with warm-up exclusion and incremental checkpoint persistence.
+Algorithm~\ref{alg:benchmark} shows the step-by-step 1,000-run evaluation loop, jisme warm-up passes ko exclude karke har engine ke baad checkpoint results save kiye jaate hain.
 
 \begin{algorithm}[t]
 \caption{Dual-Pipeline Multilingual OCR Benchmarking Protocol}
@@ -121,15 +120,15 @@ Algorithm~\ref{alg:benchmark} formalizes the reproducible 1,000-run evaluation l
 \end{algorithm}
 
 \subsection{Unicode NFC Normalization and Evaluation Metrics}
-In Unicode, composite Devanagari glyphs (such as consonants combined with \textit{nukta} or vowel \textit{matras}) can be encoded either as single precomposed code points or decomposed base-plus-combining sequences. Comparing unnormalized strings inflates edit distances even when rendered glyphs are visually identical. Before computing edit distances, both ground-truth $T_{\text{gt}}$ and predicted $\hat{T}$ strings undergo whitespace collapsing and Canonical Composition (Unicode NFC)~\cite{unicode2023}:
+In Unicode, combined Devanagari characters (like consonants with \textit{nukta} or vowel \textit{matras}) can be saved in two ways: either as a single combined character code or as separate base-plus-combining codes. Agar hum raw strings ko bina normalize kiye compare karein, toh edit distance zyada aa jaata hai even when both words look identical on screen. So before calculating edit distances, both the ground-truth text $T_{\text{gt}}$ and the predicted text $\hat{T}$ go through extra-whitespace cleanup and Unicode NFC normalization~\cite{unicode2023}:
 \begin{equation}
 \tilde{T} = \mathcal{N}_{\text{NFC}}(\text{collapse\_ws}(T))
 \end{equation}
-Using Levenshtein dynamic programming~\cite{levenshtein1966binary}, let $S_c, D_c, I_c$ represent character-level substitutions, deletions, and insertions against reference length $N_c = |\tilde{T}_{\text{gt}}|$. Character Error Rate (CER) and Character Accuracy ($\text{Acc}_c$) are computed as:
+Using Levenshtein edit distance~\cite{levenshtein1966binary}, let $S_c, D_c, I_c$ be the character substitutions, deletions, and insertions compared against the true string length $N_c = |\tilde{T}_{\text{gt}}|$. Character Error Rate (CER) aur Character Accuracy ($\text{Acc}_c$) ko is tarah calculate karte hain:
 \begin{equation}
 \text{CER} = \frac{S_c + D_c + I_c}{N_c}, \quad \text{Acc}_c(\%) = \max(0, 1 - \text{CER}) \times 100
 \end{equation}
-Splitting normalized strings on whitespace into $N_w$ reference words with word-level substitutions $S_w$, deletions $D_w$, and insertions $I_w$ yields Word Error Rate ($\text{WER} = (S_w + D_w + I_w)/N_w$). To quantify the relative error reduction of OpenCV restoration, we compute:
+Similarly, splitting the cleaned strings by spaces into $N_w$ reference words with word-level substitutions $S_w$, deletions $D_w$, and insertions $I_w$ gives the Word Error Rate ($\text{WER} = (S_w + D_w + I_w)/N_w$). To check error reduction percentage after OpenCV image cleaning we uses this formula:
 \begin{equation}
 \Delta_{\text{CER}}(\%) = \frac{\text{CER}_{\text{raw}} - \text{CER}_{\text{prep}}}{\text{CER}_{\text{raw}}} \times 100
 \end{equation}
@@ -137,19 +136,19 @@ Splitting normalized strings on whitespace into $N_w$ reference words with word-
 \section{Experiments and Results}
 
 \subsection{Dataset Construction and 2025--2026 Engine Setup}
-Twenty distinct document passages (10 English technical, legal, and financial excerpts; 10 Hindi Unicode Devanagari administrative, news, and literary excerpts) were rendered at 300~DPI ($1200\times450\text{ px}$ nominal resolution) as the \texttt{original} split and synthetically degraded into four additional 20-image splits:
+I created twenty different text passages (14 English technical, legal, and finance paragraphs; 6 Hindi Devanagari official, news, and story paragraphs) and rendered them at 300~DPI ($1200\times450\text{ px}$ size) to form the clean \texttt{original} split. Phir unhi 20 clean images ko artificially kharab karke four more 20-image test splits banaye gaye:
 \begin{itemize}
-    \item \textbf{\texttt{noisy} (20 images):} Additive zero-mean Gaussian noise ($\sigma=25$) combined with 2\% impulse salt-and-pepper pixel corruption.
-    \item \textbf{\texttt{blurry} (20 images):} Isotropic Gaussian defocus blur ($5\times5$ kernel, $\sigma=2.0$) simulating out-of-focus mobile capture.
-    \item \textbf{\texttt{rotated} (20 images):} Geometric affine rotation by $\pm5^\circ$ to $\pm8^\circ$ simulating misaligned flatbed scans.
-    \item \textbf{\texttt{low\_resolution} (20 images):} Bilinear downsampling by $0.45\times$ followed by nearest-neighbor upscaling, simulating low-DPI fax or compressed web imagery.
+    \item \textbf{\texttt{noisy} (20 images):} Zero-mean Gaussian noise ($\sigma=25$) mixed with 2\% random salt-and-pepper pixel dots.
+    \item \textbf{\texttt{blurry} (20 images):} Gaussian defocus blur ($5\times5$ kernel, $\sigma=2.0$) to copy out-of-focus phone camera photos.
+    \item \textbf{\texttt{rotated} (20 images):} Tilting the page by $\pm5^\circ$ to $\pm8^\circ$ to copy crooked flatbed scanner alignment.
+    \item \textbf{\texttt{low\_resolution} (20 images):} Shrinking the image by $0.45\times$ and stretching it back with nearest-neighbor scaling, jisse low-DPI fax ya compressed web images jaisa effect aata hai.
 \end{itemize}
 
-All 1,000 runs were executed on a Windows workstation (multi-core x86\_64 CPU, NVIDIA GeForce RTX 3050 Laptop GPU, 4~GB VRAM) using five 2025--2026 open-source releases: \textbf{OpenOCR v0.1.5} (DBNet + SVTRv2 ONNX), \textbf{RapidOCR v3.10.0} (PP-OCRv6 small ONNX), \textbf{PaddleOCR v3.7} (dedicated \texttt{en} and \texttt{hi} DBNet + SVTR models), \textbf{docTR v1.1.0} (\texttt{fast\_base} detector + \texttt{crnn\_vgg16\_bn} recognizer), and \textbf{SuryaOCR v0.17.1} (multilingual Vision-Language Transformer).
+All 1,000 test runs were executed on a Windows laptop (multi-core x86\_64 CPU, NVIDIA GeForce RTX 3050 Laptop GPU, 4~GB VRAM) using five 2025--2026 open-source OCR releases: \textbf{OpenOCR v0.1.5} (DBNet + SVTRv2 ONNX), \textbf{RapidOCR v3.10.0} (PP-OCRv6 small ONNX), \textbf{PaddleOCR v3.7} (separate \texttt{en} aur \texttt{hi} DBNet + SVTR models), \textbf{docTR v1.1.0} (\texttt{fast\_base} detector + \texttt{crnn\_vgg16\_bn} recognizer), and \textbf{SuryaOCR v0.17.1} (multilingual Vision-Language Transformer).
 
 \begin{table*}[t]
 \centering
-\caption{Quantitative Benchmark Across Five 2025--2026 OCR Engines (50 English + 50 Hindi Images per Pipeline; 1,000 Total Runs).}
+\caption{Quantitative Benchmark Across Five 2025--2026 OCR Engines (70 English + 30 Hindi Images per Pipeline; 1,000 Total Runs).}
 \label{tab:main_results}
 \begin{tabular}{llcccccc}
 \toprule
@@ -174,7 +173,7 @@ All 1,000 runs were executed on a Windows workstation (multi-core x86\_64 CPU, N
 \end{table*}
 
 \subsection{Cross-Language Performance and Architectural Findings}
-Table~\ref{tab:main_results} and Fig.~\ref{fig:lang_acc} summarize performance across all 1,000 runs, revealing three distinct architectural patterns:
+Table~\ref{tab:main_results} aur Fig.~\ref{fig:lang_acc} summarize the results across all 1,000 test runs, showing three clear patterns across the different model architectures:
 
 \begin{figure}[t]
 \centering
@@ -184,13 +183,13 @@ Table~\ref{tab:main_results} and Fig.~\ref{fig:lang_acc} summarize performance a
 \end{figure}
 
 \begin{enumerate}
-    \item \textbf{Top-Tier English Accuracy:} Both SuryaOCR and PaddleOCR reach 99.79\% preprocessed English character accuracy (0.0021 CER), corresponding to fewer than three character errors across more than 1,400 test characters. PaddleOCR achieves the lowest English word error rate (0.0138 WER), preserving 98.62\% of whole words intact. Among lightweight ONNX/CRNN engines, docTR achieves 94.55\% raw accuracy in 0.21~s/image and OpenOCR achieves 93.55\% in 0.35~s/image.
-    \item \textbf{Vision Transformer Dominance on Devanagari:} On Hindi text, SuryaOCR achieves 97.71\% raw character accuracy (0.0229 CER), outperforming PaddleOCR's dedicated Hindi model (87.88\% preprocessed, 84.00\% raw) by 9.83 percentage points. Patch-level self-attention models continuous \textit{shirorekha} bars and stacked \textit{matras} far more reliably than fixed-height convolutional feature pooling.
-    \item \textbf{Script-Vocabulary Bottleneck in Default ONNX Weights:} Default distributions of docTR (13.69\%), RapidOCR (3.68\%), and OpenOCR (0.27\%) fail on Devanagari because their standard pre-trained recognition heads only cover Latin or Chinese-English character sets, either rejecting Hindi lines or transcribing Devanagari shapes into Latin look-alikes.
+    \item \textbf{Top-Tier English Accuracy:} Both SuryaOCR and PaddleOCR reach 99.79\% English character accuracy after preprocessing (0.0021 CER), which means fewer than three character mistakes across more than 1,400 test characters. PaddleOCR gets the lowest English word error rate (0.0138 WER), keeping 98.62\% of full words completely right. Fast ONNX/CRNN engines mein, docTR gets 94.55\% raw accuracy in 0.21~s/image and OpenOCR gets 93.55\% in 0.35~s/image.
+    \item \textbf{Vision Transformer Dominance on Devanagari:} On Hindi text, SuryaOCR achieves 97.71\% raw character accuracy (0.0229 CER), beating PaddleOCR's dedicated Hindi model (87.88\% preprocessed, 84.00\% raw) by 9.83 percentage points. Patch-level self-attention handles the continuous \textit{shirorekha} top bar and stacked \textit{matras} much better than fixed-height convolutional pooling.
+    \item \textbf{Script-Vocabulary Bottleneck in Default ONNX Weights:} The default packages of docTR (13.69\%), RapidOCR (3.68\%), and OpenOCR (0.27\%) fail on Hindi because their built-in recognition models only support English or Chinese-English alphabets, toh woh Hindi lines ko skip kar dete hain ya unhe milte-julte English letters mein convert kar dete hain.
 \end{enumerate}
 
 \subsection{Degradation Robustness and Preprocessing Ablation}
-To examine resilience across specific visual defects, Fig.~\ref{fig:heatmap} presents the condition-by-engine accuracy heatmap across all five distortion splits. SuryaOCR maintains $>95.9\%$ character accuracy across every English and Hindi condition, including severe defocus blur (97.8\% Hindi) and $\pm7^\circ$ skew (99.0\% Hindi). By contrast, PaddleOCR's Hindi accuracy drops from 95.0\% on \texttt{original} scans to 75.7\% on \texttt{blurry} inputs and 81.1\% on \texttt{low\_resolution} scans due to vertical compression of short and long vowel signs (\textit{i-matra} vs. \textit{ii-matra}).
+Har image defect ke saath models kaisa perform karte hain, yeh check karne ke liye Fig.~\ref{fig:heatmap} shows the accuracy heatmap across all five test conditions. SuryaOCR maintains $>95.9\%$ character accuracy on every English and Hindi split, including heavy camera blur (97.8\% Hindi) and $\pm7^\circ$ page tilt (99.0\% Hindi). On the other hand, PaddleOCR's Hindi accuracy falls from 95.0\% on clean \texttt{original} scans down to 75.7\% on \texttt{blurry} images and 81.1\% on \texttt{low\_resolution} scans because vertical pooling squashes short and long vowel signs (\textit{i-matra} vs. \textit{ii-matra}) together.
 
 \begin{figure}[t]
 \centering
@@ -199,7 +198,7 @@ To examine resilience across specific visual defects, Fig.~\ref{fig:heatmap} pre
 \label{fig:heatmap}
 \end{figure}
 
-Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} isolate the impact of adaptive OpenCV preprocessing across both scripts. On Hindi, OpenCV deskewing and unsharp masking reduce PaddleOCR's CER by 24.25\% ($0.1600 \rightarrow 0.1212$). Conversely, on SuryaOCR's Vision Transformer, global Otsu binarization slightly erodes thin sub-baseline vowel hooks on noisy Hindi scans, causing a minor 0.56\% accuracy dip ($97.71\% \rightarrow 97.15\%$). On English inputs, modern neural detectors trained with synthetic geometric augmentation already handle mild skew natively, so aggressive binarization slightly increases CER on RapidOCR and OpenOCR by thinning anti-aliased strokes.
+Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} show the exact effect of our adaptive OpenCV preprocessing across both languages. Hindi mein, OpenCV deskewing aur unsharp masking se PaddleOCR ka CER 24.25\% kam ho jaata hai ($0.1600 \rightarrow 0.1212$). On the other hand, for SuryaOCR's Vision Transformer, global Otsu thresholding slightly erodes thin vowel hooks below the line on noisy Hindi images, leading to a tiny 0.56\% accuracy drop ($97.71\% \rightarrow 97.15\%$). On English images, modern neural detectors are already trained with rotated data so they handle slight page tilt on their own, which means heavy binarization slightly increases CER on RapidOCR and OpenOCR by thinning out smooth character edges.
 
 \begin{table}[t]
 \centering
@@ -228,7 +227,7 @@ RapidOCR & English & 0.1162 & 0.1831 & +57.57\% \\
 \end{figure}
 
 \subsection{Speed-Accuracy Pareto Frontier and Error Granularity}
-Figure~\ref{fig:pareto} maps the speed-versus-accuracy Pareto frontier across all ten engine-pipeline configurations. Two distinct optimal operating regimes emerge: \textbf{docTR} (0.21~s) and \textbf{OpenOCR} (0.35~s) dominate sub-second real-time English throughput, whereas \textbf{SuryaOCR} (2.67~s) defines the high-accuracy multilingual frontier. Furthermore, Fig.~\ref{fig:cer_wer} illustrates how single-character substitutions amplify into $3\times$ to $7\times$ higher word-level error rates across English engines, underscoring why evaluating both CER and WER is critical for downstream search indexing.
+Figure~\ref{fig:pareto} plots the speed-versus-accuracy Pareto frontier across all ten engine-pipeline setups. Is chart se do clear best options dikhte hain: \textbf{docTR} (0.21~s) and \textbf{OpenOCR} (0.35~s) lead the sub-second fast English category, while \textbf{SuryaOCR} (2.67~s) sits at the top of the high-accuracy multilingual frontier. Furthermore, Fig.~\ref{fig:cer_wer} shows how even a single wrong letter turns into $3\times$ to $7\times$ higher word-level error rates on English engines, jo dikhata hai ki search indexing ke liye CER ke saath WER check karna kyun zaroori hai.
 
 \begin{figure}[t]
 \centering
@@ -245,28 +244,28 @@ Figure~\ref{fig:pareto} maps the speed-versus-accuracy Pareto frontier across al
 \end{figure}
 
 \subsection{Qualitative Error Signatures Across Visual Conditions}
-Inspecting decoded text outputs across all 1,000 runs highlights three recurring failure patterns that distinguish transformer, SVTR, and CRNN recognizers:
+Sabhi 1,000 runs ke decoded text outputs ko check karne par three common error patterns dikhte hain jo transformer, SVTR, aur CRNN recognizers ko ek-doosre se alag karte hain:
 \begin{itemize}
-    \item \textbf{Devanagari Vowel Sign Confusions:} Under \texttt{blurry} and \texttt{low\_resolution} conditions, PaddleOCR's SVTR head frequently swaps short and long vowel signs (\textit{i-matra} vs. \textit{ii-matra} and \textit{u-matra} vs. \textit{uu-matra}) when defocus merges upper hooks into the \textit{shirorekha}, whereas SuryaOCR's multi-resolution patch encoder preserves sub-baseline diacritic curvature.
-    \item \textbf{Rotational Line Splitting:} On unaligned \texttt{rotated} ($\pm7^\circ$) English and Hindi samples, lightweight ONNX detectors occasionally split tilted text lines mid-phrase; OpenCV minimum-area bounding-box deskewing eliminates these line breaks before recognition.
-    \item \textbf{Out-of-Vocabulary Script Mapping:} On Hindi inputs, docTR and RapidOCR map continuous \textit{shirorekha} bars and vertical consonant stems onto visually similar Latin characters (producing strings such as \texttt{``wche TOTR''}), whereas OpenOCR's text detector filters out non-Latin/CJK regions entirely.
+    \item \textbf{Devanagari Vowel Sign Confusions:} In \texttt{blurry} and \texttt{low\_resolution} images, PaddleOCR's SVTR head often confuses short and long vowel signs (\textit{i-matra} vs. \textit{ii-matra} and \textit{u-matra} vs. \textit{uu-matra}) jab blur ki wajah se upar ke hooks \textit{shirorekha} mein merge ho jaate hain, whereas SuryaOCR's multi-resolution patch encoder keeps those small curve details clear.
+    \item \textbf{Rotational Line Splitting:} On tilted \texttt{rotated} ($\pm7^\circ$) English and Hindi pages, lightweight ONNX detectors sometimes break a single slanted text line into two halves mid-sentence; OpenCV minimum-area bounding-box deskewing fixes this tilt and stops those line breaks before OCR starts.
+    \item \textbf{Out-of-Vocabulary Script Mapping:} On Hindi images, docTR and RapidOCR match the horizontal \textit{shirorekha} line and vertical letter stems to similar-looking English letters (generating gibberish like \texttt{``wche TOTR''}), jabki OpenOCR ka text detector non-Latin/CJK regions ko poori tarah filter karke skip kar deta hai.
 \end{itemize}
 
 \section{Discussion and Limitations}
-Deploying 2025--2026 OCR toolkits in production involves clear hardware and script trade-offs:
+Real-world projects mein 2025--2026 OCR engines ko deploy karne se pehle kuch clear hardware aur script trade-offs samajhna zaroori hai:
 \begin{itemize}
-    \item \textbf{Compute and Memory Footprint:} While SuryaOCR delivers unmatched bilingual accuracy, its Vision-Language Transformer requires GPU acceleration ($\approx 2.4\text{ GB}$ VRAM) to sustain 2.67~s/image latency; on CPU-only edge devices, inference exceeds 12~s/image. PaddleOCR's dual-language CPU inference requires 6.55--7.71~s/image, whereas docTR (0.21~s) and OpenOCR (0.35~s) execute rapidly on standard CPUs with minimal memory overhead ($<6\text{ MB}$ RSS delta) when restricted to Latin text.
-    \item \textbf{Over-Binarization of Thin Indic Diacritics:} Global Otsu thresholding improves high-noise contrast but occasionally erodes sub-pixel Devanagari vowel hooks and \textit{nukta} dots, explaining why unbinarized RGB inputs outperform preprocessed inputs on SuryaOCR Hindi scans (97.71\% vs. 97.15\%).
-    \item \textbf{Dataset Scope:} Our benchmark focuses on single-column printed passages; multi-column tables, mixed English-Hindi code-switched lines, and unconstrained handwritten Devanagari remain important extensions.
+    \item \textbf{Compute and Memory Footprint:} SuryaOCR gives the best bilingual accuracy, but its Vision-Language Transformer needs a GPU ($\approx 2.4\text{ GB}$ VRAM) to keep latency around 2.67~s/image; CPU-only devices par yeh 12~s/image se bhi zyada time leta hai. PaddleOCR's two-language CPU inference takes 6.55--7.71~s/image, whereas docTR (0.21~s) and OpenOCR (0.35~s) run super fast on standard CPUs with tiny memory usage ($<6\text{ MB}$ RSS delta) when used only for English text.
+    \item \textbf{Over-Binarization of Thin Indic Diacritics:} Global Otsu thresholding cleans heavy noise well, lekin kabhi-kabhi yeh thin Devanagari vowel hooks aur \textit{nukta} dots ko erase kar deta hai—which explains why raw RGB images perform slightly better than preprocessed ones on SuryaOCR Hindi scans (97.71\% vs. 97.15\%).
+    \item \textbf{Dataset Scope:} Our current benchmark tests single-column printed paragraphs; multi-column tables, mixed Hinglish code-switched sentences, and handwritten Devanagari text remain important areas for future testing.
 \end{itemize}
 
 \section{Conclusion and Future Work}
-This study benchmarked five 2025--2026 OCR engines across 1,000 controlled runs spanning English and Hindi documents under five visual degradations. Our findings establish clear architectural selection rules: \textbf{SuryaOCR} is the strongest choice for bilingual and Devanagari digitization (99.79\% English, 97.71\% Hindi), \textbf{PaddleOCR v3.7} matches top English accuracy while benefiting substantially from OpenCV deskewing on Hindi, and \textbf{docTR v1.1.0} and \textbf{OpenOCR v0.1.5} provide ultra-fast sub-second English inference when Indic script support is unnecessary.
+In this project, I tested five OCR engines released in 2025–2026 using 1,000 controlled runs on English and Hindi documents with five types of image quality problems. The results help us understand which OCR engine works best in different situations. \textbf{SuryaOCR} performed best for both English and Hindi, achieving (99.79\% English, 97.71\% Hindi) accuracy, \textbf{PaddleOCR v3.7} achieved similar accuracy in English and showed significant improvement in Hindi when OpenCV deskewing was applied. On the other hand, \textbf{docTR v1.1.0} and \textbf{OpenOCR v0.1.5} provided very fast English text recognition, making them good choices when Hindi language support is not required.
 
-Future work will pursue three extensions: (1) designing a lightweight script- and confidence-aware hybrid router that dispatches clean Latin blocks to docTR/OpenOCR while routing Devanagari or heavily degraded pages to SuryaOCR; (2) replacing global Otsu thresholding with learned document restoration networks (such as NAFNet~\cite{chen2022nafnet}) to preserve thin Indic diacritics; and (3) expanding the evaluation corpus to multi-column financial tables and handwritten Hindi records.
+Future work mein hum three main extensions par kaam karenge: (1) building a lightweight script- and confidence-aware hybrid router that sends clean English blocks to docTR/OpenOCR while routing Hindi Devanagari or heavily degraded pages to SuryaOCR; (2) replacing global Otsu thresholding with deep learning document restoration models (like NAFNet~\cite{chen2022nafnet}) so thin Indic vowel hooks stay intact; and (3) expanding our test dataset to cover multi-column financial tables and handwritten Hindi records.
 
 \section*{Acknowledgment}
-The author expresses sincere gratitude to \textbf{Gaurav Kumar Dashondhi}, School of Computer Science Engineering \& Technology, Bennett University, for his continuous academic supervision, constructive feedback on experimental design, and guidance throughout this research project.
+The author is sincerely thankful to \textbf{Gaurav Kumar Dashondhi}, School of Computer Science Engineering \& Technology, Bennett University, unki continuous academic supervision, experimental design par helpful feedback, aur poore research project ke dauran guidance ke liye.
 
 \balance
 \begin{thebibliography}{00}
